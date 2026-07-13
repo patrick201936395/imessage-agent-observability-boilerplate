@@ -1,9 +1,12 @@
 // Reference adapter: Spectrum (spectrum-ts) iMessage provider → NormalizedMessage.
 //
 // Field notes learned from production:
-//   • The transport (iMessage/SMS/RCS) rides on message.sender.service — the
-//     provider's userSchema merges it onto the sender. It is per-message but
-//     OPTIONAL in cloud mode; the core SDK's sticky-channel rule covers gaps.
+//   • The transport (iMessage/SMS/RCS) rides on message.sender.service WHEN the
+//     provider surfaces it. In shared-pool cloud mode (current spectrum-ts) it is
+//     absent on every message — the SDK sets no service and emits no SMS/RCS — so
+//     the core sticky-channel rule never learns a value and the channel would stay
+//     "unknown" forever. Default to "iMessage" (this adapter's platform) so a
+//     missing sub-transport degrades to the platform, not to "unknown".
 //   • Do NOT call space.getMembers() to get it — that throws UnsupportedError
 //     on DMs ("only group chats support listing members").
 //   • Outbound send() results don't carry the transport (and Apple decides
@@ -35,7 +38,10 @@ export const spectrumIMessageAdapter: PlatformAdapter<SpectrumIMessageLike> = {
       conversationId: handle,
       direction: "inbound" as const,
       platform: "imessage",
-      channel: msg.sender?.service, // "iMessage" | "SMS" | "RCS" | undefined
+      // Prefer the reported sub-transport; default to the platform ("iMessage")
+      // when the provider omits it (always, in shared-pool cloud mode) so the
+      // channel never degrades to "unknown". See the field note above.
+      channel: msg.sender?.service ?? "iMessage", // "iMessage" | "SMS" | "RCS"
       externalId: msg.id,
       timestamp: msg.timestamp,
       senderName: msg.sender?.name,
