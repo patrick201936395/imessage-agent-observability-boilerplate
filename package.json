@@ -1,0 +1,14 @@
+{
+  "name": "agent-observability-template",
+  "private": true,
+  "workspaces": [
+    "packages/core",
+    "packages/adapters/*",
+    "apps/dashboard"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck -w @agent-obs/core -w @agent-obs/adapter-spectrum-imessage -w dashboard",
+    "dev": "npm run dev -w dashboard",
+    "build": "npm run build -w dashboard"
+  }
+}

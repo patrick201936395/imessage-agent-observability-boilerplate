@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Photon-style light paper palette: achromatic chrome, color reserved for data. */
+:root {
+  --background: #fafafa;
+  --foreground: #000000;
+  --muted-foreground: #595959;
+  --placeholder: #8a8a8a;
+  --label: #6b6b6b;
+  --surface: #ffffff;
+  --border-subtle: #ededed;
+  --card: #eeeeee;
+  --destructive: #c4392d;
+  --success: #1bd86c;
+  --success-strong: oklch(0.55 0.18 149.6);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-placeholder: var(--placeholder);
+  --color-label: var(--label);
+  --color-surface: var(--surface);
+  --color-border-subtle: var(--border-subtle);
+  --color-card: var(--card);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+
+  --font-aspekta: var(--font-aspekta);
+  --font-inter: var(--font-inter);
+
+  --text-2xs: 0.625rem;
+
+  --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+/* Aspekta ss02 alternates — required or headlines render wrong glyphs. */
+.font-aspekta {
+  font-feature-settings: "ss02" on;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+}
