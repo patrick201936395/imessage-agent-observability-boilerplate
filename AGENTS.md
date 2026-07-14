@@ -136,9 +136,16 @@ Set `AGENT_CONTROL_URL` (e.g. `http://127.0.0.1:4100`) and the shared
 3. Open `/inbox` — the conversation appears with a channel badge; open the
    thread and reply — the message arrives on the real device and the outbound
    row appears on the next poll.
-4. If channels show as "unknown": the provider omitted the transport on that
-   message — expected occasionally; it self-corrects via the sticky-channel
-   cache. Persistent "unknown" means the adapter's `channel` mapping is wrong.
+4. If channels show as "unknown":
+   - Occasional "unknown" — the provider omitted the transport on that message;
+     expected, self-corrects via the sticky-channel cache.
+   - Persistent "unknown" on EVERY message — either the adapter's `channel`
+     mapping is wrong, or the provider never surfaces the sub-transport on this
+     line type (e.g. Spectrum shared-pool cloud lines). For the latter, opt in
+     to a platform default:
+     `createSpectrumIMessageAdapter({ assumeChannel: "iMessage" })`.
+     Do NOT set `assumeChannel` on dedicated lines — it would shadow real
+     per-message SMS/RCS values.
 
 ## Adding a channel/platform later
 
