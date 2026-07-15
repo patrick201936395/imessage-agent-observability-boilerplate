@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { IconMessage, IconSearch } from "@tabler/icons-react";
+import { Badge } from "@photon-ai/pho-ui/components/badge";
+import { Button } from "@photon-ai/pho-ui/components/button";
+import { Input } from "@photon-ai/pho-ui/components/input";
 import type { ContactsPage } from "@/server/observ";
 import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/skeleton";
 import { Avatar } from "@/components/avatar";
 import { ChannelBadge } from "@/components/channel-badge";
-import SearchIcon from "@/components/icons/search";
+import { api } from "@/lib/api";
 import { formatDate, formatHandle } from "@/lib/format";
 
 export default function ContactsPageView() {
@@ -17,7 +21,7 @@ export default function ContactsPageView() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`);
+      const res = await fetch(api(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`));
       const d = await res.json();
       if (!d.error) setData(d);
     } catch {
@@ -44,75 +48,95 @@ export default function ContactsPageView() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-8 py-8">
         <PageHeader
-          eyebrow="Agent / Observability"
+          eyebrow="agent / observability"
           title="Contacts"
           description="Everyone your agent has talked to, learned from live traffic."
         />
 
-        <div className="mb-4 flex items-center gap-2 rounded-lg bg-card px-3 py-2">
-          <SearchIcon className="size-4 text-label" />
-          <input
-            className="w-full bg-transparent font-inter text-[13px] text-foreground outline-none placeholder:text-placeholder"
+        <div className="mb-4">
+          <Input
+            icon={IconSearch}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or handle"
+            size="sm"
             value={search}
           />
         </div>
 
-        <div className="overflow-hidden rounded-xl bg-surface ring-1 ring-black/6">
+        <div className="squircle overflow-hidden rounded-xl border border-pho-secondary bg-pho-primary">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-border-subtle border-b">
+              <tr className="border-pho-secondary border-b">
+                {/* Azeret Mono, normal case — Pho bans all-caps small text. */}
                 {["Name", "Handle", "Channel", "First seen", ""].map((h, i) => (
-                  <th
-                    className="px-5 py-3 text-left font-inter font-medium text-2xs text-label uppercase tracking-[0.14em]"
-                    key={i}
-                  >
+                  <th className="px-5 py-3 text-left font-mono font-normal text-pho-tertiary text-xs" key={i}>
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {contacts.length === 0 ? (
+              {data === null
+                ? [0, 1, 2].map((i) => (
+                    <tr className="border-pho-secondary border-b last:border-0" key={i}>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="size-8 rounded-full" />
+                          <Skeleton className="h-3.5 w-28" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <Skeleton className="h-3.5 w-32" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <Skeleton className="h-4 w-16 rounded-full" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <Skeleton className="h-3.5 w-20" />
+                      </td>
+                      <td />
+                    </tr>
+                  ))
+                : null}
+              {data !== null && contacts.length === 0 ? (
                 <tr>
-                  <td className="px-5 py-10 text-center font-inter text-[13px] text-muted-foreground" colSpan={5}>
+                  <td className="px-5 py-10 text-center text-pho-secondary text-sm" colSpan={5}>
                     {search ? "No matching contacts." : "No contacts yet — they appear as your agent talks to people."}
                   </td>
                 </tr>
               ) : null}
               {contacts.map((c) => (
                 <tr
-                  className="border-border-subtle border-b transition-colors duration-100 last:border-0 hover:bg-card/40"
+                  className="border-pho-secondary border-b transition-colors duration-100 last:border-0 hover:bg-pho-primary-hover"
                   key={c.handle}
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar name={c.displayName} seed={c.handle} size={32} />
-                      <span className="font-inter font-medium text-[14px] text-foreground">
+                      <span className="font-medium text-pho-primary text-sm">
                         {c.displayName?.trim() || formatHandle(c.handle)}
                       </span>
                       {c.optedOut ? (
-                        <span className="rounded-sm bg-destructive/10 px-1.5 py-0.5 font-inter font-medium text-[10px] text-destructive uppercase tracking-[0.08em]">
+                        <Badge color="error" size="sm">
                           Opted out
-                        </span>
+                        </Badge>
                       ) : null}
                     </div>
                   </td>
-                  <td className="px-5 py-3 font-inter text-[13px] text-muted-foreground tabular-nums">
+                  <td className="px-5 py-3 font-mono text-pho-secondary text-xs tabular-nums">
                     {formatHandle(c.handle)}
                   </td>
                   <td className="px-5 py-3">
                     <ChannelBadge channel={c.channel} />
                   </td>
-                  <td className="px-5 py-3 font-inter text-[13px] text-muted-foreground">{formatDate(c.firstSeen)}</td>
+                  <td className="px-5 py-3 text-pho-secondary text-sm">{formatDate(c.firstSeen)}</td>
                   <td className="px-5 py-3 text-right">
                     <Link
                       aria-label="Open conversation"
-                      className="inline-flex size-8 items-center justify-center rounded-lg text-label transition-colors duration-100 hover:bg-card hover:text-foreground"
+                      className="inline-flex size-8 items-center justify-center rounded-lg text-pho-tertiary transition-colors duration-100 hover:bg-pho-tertiary hover:text-pho-primary"
                       href={`/inbox/${encodeURIComponent(c.handle)}`}
                     >
-                      <MessageSquare className="size-4" strokeWidth={1.75} />
+                      <IconMessage className="size-4" stroke={1.75} />
                     </Link>
                   </td>
                 </tr>
@@ -122,26 +146,26 @@ export default function ContactsPageView() {
         </div>
 
         <div className="mt-4 flex items-center justify-between">
-          <p className="font-inter font-medium text-[11px] text-label uppercase tracking-[0.14em] tabular-nums">
+          <p className="font-mono text-[11px] text-pho-tertiary leading-4 tabular-nums">
             {total === 0 ? "0 contacts" : `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, total)} of ${total}`}
           </p>
           <div className="flex items-center gap-2">
-            <button
-              className="cursor-pointer rounded-md border border-transparent px-2.5 py-1 font-inter font-medium text-[11px] text-label hover:border-border-subtle hover:bg-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+            <Button
               disabled={page === 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              type="button"
+              size="sm"
+              variant="tertiary"
             >
               Previous
-            </button>
-            <button
-              className="cursor-pointer rounded-md border border-transparent px-2.5 py-1 font-inter font-medium text-[11px] text-label hover:border-border-subtle hover:bg-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+            </Button>
+            <Button
               disabled={page >= totalPages - 1}
               onClick={() => setPage((p) => p + 1)}
-              type="button"
+              size="sm"
+              variant="tertiary"
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       </div>

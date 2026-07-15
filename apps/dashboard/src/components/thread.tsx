@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@photon-ai/pho-ui/components/button";
+import { Kbd } from "@photon-ai/pho-ui/components/kbd";
 import type { Message } from "@/server/observ";
 import { channelDef } from "@/channels.config";
 import { Avatar } from "./avatar";
 import { ChannelBadge } from "./channel-badge";
+import { Skeleton } from "./skeleton";
+import { api } from "@/lib/api";
 import { formatHandle } from "@/lib/format";
 
 function bubbleTime(iso: string): string {
@@ -12,7 +16,8 @@ function bubbleTime(iso: string): string {
 }
 
 export function Thread({ conversationId }: { conversationId: string }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  // null = not loaded yet (skeleton); [] = loaded, genuinely empty.
+  const [messages, setMessages] = useState<Message[] | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,12 +26,17 @@ export function Thread({ conversationId }: { conversationId: string }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/observ/conversations/${encodeURIComponent(conversationId)}`);
+      const res = await fetch(api(`/api/observ/conversations/${encodeURIComponent(conversationId)}`));
       const data = await res.json();
       if (Array.isArray(data)) setMessages(data);
     } catch {
       /* best-effort poll */
     }
+  }, [conversationId]);
+
+  // Switching threads: drop to the skeleton instead of showing the old thread.
+  useEffect(() => {
+    setMessages(null);
   }, [conversationId]);
 
   useEffect(() => {
@@ -40,7 +50,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
     if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  const channel = messages.length ? messages[messages.length - 1].channel : null;
+  const channel = messages?.length ? messages[messages.length - 1].channel : null;
 
   async function send() {
     const body = text.trim();
@@ -48,7 +58,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch("/api/observ/send", {
+      const res = await fetch(api("/api/observ/send"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ conversationId, text: body }),
@@ -70,9 +80,9 @@ export function Thread({ conversationId }: { conversationId: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-border-subtle border-b px-6 py-4">
+      <header className="flex items-center gap-3 border-pho-secondary border-b px-6 py-4">
         <Avatar seed={conversationId} size={36} />
-        <p className="min-w-0 truncate font-inter font-medium text-[15px] text-foreground">
+        <p className="min-w-0 truncate font-medium text-md text-pho-primary">
           {formatHandle(conversationId)}
         </p>
         <div className="ml-auto">
@@ -88,10 +98,19 @@ export function Thread({ conversationId }: { conversationId: string }) {
         }}
         ref={scrollRef}
       >
-        {messages.length === 0 ? (
-          <p className="py-8 text-center font-inter text-[13px] text-muted-foreground">No messages yet.</p>
+        {messages === null ? (
+          <>
+            <Skeleton className="h-9 w-52 rounded-2xl" />
+            <div className="flex justify-end">
+              <Skeleton className="h-9 w-64 rounded-2xl" />
+            </div>
+            <Skeleton className="h-9 w-40 rounded-2xl" />
+          </>
         ) : null}
-        {messages.map((m) => {
+        {messages !== null && messages.length === 0 ? (
+          <p className="py-8 text-center text-pho-secondary text-sm">No messages yet.</p>
+        ) : null}
+        {(messages ?? []).map((m) => {
           const out = m.direction === "outbound";
           return (
             <div className={`flex ${out ? "justify-end" : "justify-start"}`} key={m.id}>
@@ -100,8 +119,8 @@ export function Thread({ conversationId }: { conversationId: string }) {
                   // Outbound bubbles are tinted per-message by channel (registry),
                   // so a mid-thread SMS fallback is visible among iMessage blue.
                   style={out ? { background: channelDef(m.channel).color } : undefined}
-                  className={`rounded-2xl px-3.5 py-2 font-inter text-[14px] leading-[1.4] ${
-                    out ? "text-white" : "bg-surface text-foreground ring-1 ring-black/6"
+                  className={`squircle rounded-2xl px-3.5 py-2 text-sm ${
+                    out ? "text-pho-white" : "border border-pho-secondary bg-pho-primary text-pho-primary"
                   }`}
                 >
                   {m.contentType === "text" || m.contentType === "card" ? (
@@ -110,18 +129,18 @@ export function Thread({ conversationId }: { conversationId: string }) {
                     <span className="opacity-70">[{m.contentType}]</span>
                   )}
                 </div>
-                <span className="px-1 font-inter text-[10.5px] text-label">{bubbleTime(m.createdAt)}</span>
+                <span className="px-1 font-mono text-[10px] text-pho-tertiary leading-4">{bubbleTime(m.createdAt)}</span>
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="border-border-subtle border-t px-6 py-4">
-        {error ? <p className="mb-2 font-inter text-[12px] text-destructive">{error}</p> : null}
-        <div className="flex items-end gap-2 rounded-xl bg-card px-3 py-2">
+      <div className="border-pho-secondary border-t px-6 py-4">
+        {error ? <p className="mb-2 text-pho-error text-xs">{error}</p> : null}
+        <div className="squircle flex items-end gap-2 rounded-xl border border-pho-secondary bg-pho-primary px-3 py-2">
           <textarea
-            className="max-h-32 min-h-[24px] w-full resize-none bg-transparent font-inter text-[14px] text-foreground outline-none placeholder:text-placeholder"
+            className="max-h-32 min-h-[24px] w-full resize-none bg-transparent text-pho-primary text-sm outline-none placeholder:text-pho-placeholder"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -129,21 +148,16 @@ export function Thread({ conversationId }: { conversationId: string }) {
                 send();
               }
             }}
-            placeholder="Message… (Enter to send)"
+            placeholder="Message…"
             rows={1}
             value={text}
           />
-          <button
-            className="shrink-0 cursor-pointer rounded-lg bg-foreground px-3.5 py-1.5 font-inter font-medium text-[13px] text-background transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
-            disabled={!text.trim() || sending}
-            onClick={send}
-            type="button"
-          >
-            {sending ? "Sending…" : "Send"}
-          </button>
+          <Button disabled={!text.trim() || sending} loading={sending} onClick={send} size="sm">
+            Send
+          </Button>
         </div>
-        <p className="mt-2 font-inter text-[11px] text-label">
-          Sends a real message through your agent&rsquo;s control endpoint.
+        <p className="mt-2 flex items-center gap-1.5 font-mono text-[10px] text-pho-tertiary leading-4">
+          <Kbd keys="↵ Enter" /> sends a real message through your agent&rsquo;s control endpoint.
         </p>
       </div>
     </div>

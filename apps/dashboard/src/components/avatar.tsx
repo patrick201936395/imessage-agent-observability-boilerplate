@@ -1,6 +1,7 @@
 import IndividualIcon from "./icons/individual-icon";
 
 // Deterministic pastel hue from a handle (djb2) — stable identity color.
+// Identity color is one of Pho's sanctioned chromatic uses (like accents).
 function hue(seed: string): number {
   let h = 5381;
   for (let i = 0; i < seed.length; i++) h = (h * 33) ^ seed.charCodeAt(i);
@@ -19,7 +20,7 @@ export function Avatar({ name, seed, size = 36 }: { name?: string | null; seed: 
   const h = hue(seed);
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-inter font-medium text-foreground/70 ring-1 ring-black/6"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-medium text-pho-primary/70 ring-1 ring-black/6"
       style={{
         width: size,
         height: size,
@@ -28,7 +29,7 @@ export function Avatar({ name, seed, size = 36 }: { name?: string | null; seed: 
       }}
     >
       {label || (
-        <IndividualIcon className="text-foreground/40" style={{ width: size * 0.5, height: size * 0.5 }} />
+        <IndividualIcon className="text-pho-primary/40" style={{ width: size * 0.5, height: size * 0.5 }} />
       )}
     </span>
   );

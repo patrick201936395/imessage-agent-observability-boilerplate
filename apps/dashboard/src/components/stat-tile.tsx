@@ -1,14 +1,32 @@
 import type { ReactNode } from "react";
+import { Skeleton } from "./skeleton";
 
-/** Quiet label + big Aspekta tabular numeral; alpha-ring card edge. */
-export function StatTile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+/** Quiet label + big PolySans tabular numeral on a pho-primary card. */
+export function StatTile({
+  label,
+  value,
+  sub,
+  loading = false,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  loading?: boolean;
+}) {
   return (
-    <div className="rounded-xl bg-surface p-5 ring-1 ring-black/6">
-      <p className="font-inter text-[13px] text-label">{label}</p>
-      <p className="mt-2 font-aspekta font-medium text-[34px] text-foreground leading-none tracking-[-0.02em] tabular-nums">
-        {value}
-      </p>
-      {sub ? <p className="mt-2 font-inter text-[12px] text-muted-foreground">{sub}</p> : null}
+    <div className="squircle rounded-xl border border-pho-secondary bg-pho-primary p-5">
+      <p className="text-pho-tertiary text-sm">{label}</p>
+      {loading ? (
+        <>
+          <Skeleton className="mt-3 h-8 w-20" />
+          <Skeleton className="mt-3 h-3 w-24" />
+        </>
+      ) : (
+        <>
+          <p className="display-ss02 mt-2 font-semibold text-display-sm text-pho-primary tabular-nums">{value}</p>
+          {sub ? <p className="mt-2 font-mono text-[11px] text-pho-quaternary leading-4">{sub}</p> : null}
+        </>
+      )}
     </div>
   );
 }

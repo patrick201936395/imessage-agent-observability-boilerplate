@@ -2,45 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, MessageSquare, Users } from "lucide-react";
-import type { ComponentType, SVGProps } from "react";
+import { IconChartBar, IconMessage, IconUsers } from "@tabler/icons-react";
+import { Badge } from "@photon-ai/pho-ui/components/badge";
+import { Separator } from "@photon-ai/pho-ui/components/separator";
+import type { ComponentType } from "react";
 import PhotonIcon from "./icons/photon-icon";
 
 interface NavItem {
   href: string;
   label: string;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  Icon: ComponentType<{ className?: string; stroke?: number }>;
 }
 
 const ITEMS: NavItem[] = [
-  { href: "/analytics", label: "Analytics", Icon: BarChart3 },
-  { href: "/inbox", label: "Inbox", Icon: MessageSquare },
-  { href: "/contacts", label: "Contacts", Icon: Users },
+  { href: "/analytics", label: "Analytics", Icon: IconChartBar },
+  { href: "/inbox", label: "Inbox", Icon: IconMessage },
+  { href: "/contacts", label: "Contacts", Icon: IconUsers },
 ];
 
-// Expanded 232px rail, per the design system's nav pattern: same background as
-// the page ("typography, not chrome"), 1px hairline edge, state carried by the
-// gray text ramp + bg-card fills — never an accent color.
+// Expanded 232px rail, per Pho's nav pattern: same background as the page
+// ("typography, not chrome"), 1px hairline edge, state carried by the
+// text-pho-* alpha ramp + tertiary fills — never an accent color.
 export function NavRail() {
   const pathname = usePathname();
   return (
-    <aside className="flex h-full w-58 shrink-0 flex-col border-border-subtle border-r bg-background px-3 pt-6 pb-8">
+    <aside className="flex h-full w-58 shrink-0 flex-col border-pho-secondary border-r bg-pho-page px-3 pt-6 pb-8">
       {/* identity header */}
       <Link className="flex items-center gap-3 px-2 pb-5" href="/analytics">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card ring-1 ring-black/10">
-          <PhotonIcon className="size-4 text-foreground" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pho-tertiary ring-1 ring-black/10">
+          <PhotonIcon className="size-4 text-pho-primary" />
         </span>
-        <span className="min-w-0">
-          <span className="block truncate font-aspekta font-medium text-foreground text-sm leading-[1.15] tracking-[-0.01em]">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium text-pho-primary text-sm leading-[1.15] tracking-[-0.01em]">
             Photon
           </span>
-          <span className="mt-0.5 block truncate font-inter font-medium text-2xs text-label uppercase tracking-[0.18em]">
-            Unofficial
-          </span>
+          <Badge className="whitespace-nowrap" color="brand" size="sm">
+            Open Source
+          </Badge>
         </span>
       </Link>
 
-      <div className="mx-2 mb-3 h-px bg-border-subtle" />
+      <Separator className="mx-2 mb-3" />
 
       <nav className="flex flex-col gap-0.5">
         {ITEMS.map(({ href, label, Icon }) => {
@@ -48,13 +50,15 @@ export function NavRail() {
           return (
             <Link
               aria-current={active ? "page" : undefined}
-              className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 font-inter font-medium text-[12.5px] leading-[1.2] transition-colors duration-100 ${
-                active ? "bg-card text-foreground" : "text-label hover:bg-card/50 hover:text-foreground"
+              className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 font-medium text-xs transition-colors duration-100 ${
+                active
+                  ? "bg-pho-tertiary text-pho-primary"
+                  : "text-pho-tertiary hover:bg-pho-secondary-hover hover:text-pho-primary"
               }`}
               href={href}
               key={href}
             >
-              <Icon className="size-3.5 shrink-0" strokeWidth={1.75} />
+              <Icon className="size-3.5 shrink-0" stroke={1.75} />
               {label}
             </Link>
           );

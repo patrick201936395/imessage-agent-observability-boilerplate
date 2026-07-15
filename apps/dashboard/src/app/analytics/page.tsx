@@ -4,17 +4,19 @@ import { useCallback, useEffect, useState } from "react";
 import type { MessageStats, SeriesPoint } from "@/server/observ";
 import { CHANNELS, channelDef } from "@/channels.config";
 import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/skeleton";
 import { StatTile } from "@/components/stat-tile";
 import { WindowSwitcher, type WindowKey } from "@/components/window-switcher";
 import { EngagementChart } from "@/components/engagement-chart";
+import { api } from "@/lib/api";
 import { ratio } from "@/lib/format";
 
 function ChannelMixBar({ stats }: { stats: MessageStats }) {
   const total = stats.total;
   return (
-    <div className="rounded-xl bg-surface p-5 ring-1 ring-black/6">
-      <p className="mb-3 font-inter font-medium text-[13px] text-foreground">Channel mix</p>
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-card">
+    <div className="squircle rounded-xl border border-pho-secondary bg-pho-primary p-5">
+      <p className="mb-3 font-medium text-pho-primary text-sm">Channel mix</p>
+      <div className="flex h-3 w-full overflow-hidden rounded-full bg-pho-tertiary">
         {total === 0
           ? null
           : stats.channels.map((c) => (
@@ -30,10 +32,10 @@ function ChannelMixBar({ stats }: { stats: MessageStats }) {
           const def = channelDef(c.channel);
           const pct = total > 0 ? Math.round((c.total / total) * 100) : 0;
           return (
-            <span className="flex items-center gap-1.5 font-inter text-[12px] text-muted-foreground" key={c.channel}>
+            <span className="flex items-center gap-1.5 text-pho-secondary text-xs" key={c.channel}>
               <span className="size-2 rounded-[2px]" style={{ background: def.color }} />
               {def.label === "—" ? "Unknown" : def.label}
-              <span className="text-label tabular-nums">
+              <span className="font-mono text-[10px] text-pho-tertiary leading-4 tabular-nums">
                 {c.total} · {pct}%
               </span>
             </span>
@@ -47,14 +49,15 @@ function ChannelMixBar({ stats }: { stats: MessageStats }) {
 export default function AnalyticsPage() {
   const [window, setWindow] = useState<WindowKey>("24h");
   const [stats, setStats] = useState<MessageStats | null>(null);
-  const [series, setSeries] = useState<SeriesPoint[]>([]);
+  // null = not loaded yet (skeleton); [] = loaded, genuinely empty.
+  const [series, setSeries] = useState<SeriesPoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const [s, se] = await Promise.all([
-        fetch(`/api/observ/stats?window=${window}`).then((r) => r.json()),
-        fetch(`/api/observ/series?window=${window}`).then((r) => r.json()),
+        fetch(api(`/api/observ/stats?window=${window}`)).then((r) => r.json()),
+        fetch(api(`/api/observ/series?window=${window}`)).then((r) => r.json()),
       ]);
       if (s?.error) {
         setError(s.error);
@@ -66,6 +69,12 @@ export default function AnalyticsPage() {
     } catch {
       setError("Failed to load analytics");
     }
+  }, [window]);
+
+  // Window change refetches into stale data — drop to skeletons, not old numbers.
+  useEffect(() => {
+    setStats(null);
+    setSeries(null);
   }, [window]);
 
   useEffect(() => {
@@ -86,41 +95,65 @@ export default function AnalyticsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-8 py-8">
         <PageHeader
-          eyebrow="Agent / Observability"
+          eyebrow="agent / observability"
           title="Analytics"
           description="Live message volume and channel mix for your agent. Channels are registry-driven — add one in channels.config.ts and it appears everywhere."
           action={<WindowSwitcher onChange={setWindow} value={window} />}
         />
 
         {error ? (
-          <div className="mb-4 rounded-xl bg-surface p-5 text-[13px] text-destructive ring-1 ring-black/6">{error}</div>
+          <div className="squircle mb-4 rounded-xl border border-pho-error-subtle bg-pho-primary p-5 text-pho-error text-sm">
+            {error}
+          </div>
         ) : null}
 
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile
             label="Total messages"
-            value={stats?.total ?? "—"}
+            loading={!stats}
+            value={stats?.total}
             sub={stats ? `${stats.inbound} in · ${stats.outbound} out` : undefined}
           />
-          <StatTile label="Conversations" value={stats?.conversations ?? "—"} sub={stats ? "unique threads" : undefined} />
-          <StatTile label="Inbound : Outbound" value={stats ? ratio(stats.inbound, stats.outbound) : "—"} />
-          {busiest.length === 2 ? (
+          <StatTile label="Conversations" loading={!stats} value={stats?.conversations} sub="unique threads" />
+          <StatTile label="Inbound : Outbound" loading={!stats} value={stats ? ratio(stats.inbound, stats.outbound) : null} />
+          {!stats || busiest.length === 2 ? (
             <StatTile
-              label={`${channelDef(busiest[0].channel).label} : ${channelDef(busiest[1].channel).label}`}
-              value={ratio(busiest[0].total, busiest[1].total)}
+              label={
+                busiest.length === 2
+                  ? `${channelDef(busiest[0].channel).label} : ${channelDef(busiest[1].channel).label}`
+                  : "Channel ratio"
+              }
+              loading={!stats}
+              value={busiest.length === 2 ? ratio(busiest[0].total, busiest[1].total) : null}
             />
           ) : (
             <StatTile label="Channel ratio" value="—" sub="needs two active channels" />
           )}
           {CHANNELS.filter((c) => c.tile).map((c) => (
-            <StatTile key={c.key} label={c.label} value={stats ? count(c.key) : "—"} sub={stats ? pct(count(c.key)) : undefined} />
+            <StatTile
+              key={c.key}
+              label={c.label}
+              loading={!stats}
+              value={stats ? count(c.key) : null}
+              sub={stats ? pct(count(c.key)) : undefined}
+            />
           ))}
         </section>
 
-        <div className="mt-6">{stats ? <ChannelMixBar stats={stats} /> : null}</div>
+        <div className="mt-6">
+          {stats ? (
+            <ChannelMixBar stats={stats} />
+          ) : (
+            <div className="squircle rounded-xl border border-pho-secondary bg-pho-primary p-5">
+              <p className="mb-3 font-medium text-pho-primary text-sm">Channel mix</p>
+              <Skeleton className="h-3 w-full rounded-full" />
+              <Skeleton className="mt-3 h-3 w-48" />
+            </div>
+          )}
+        </div>
 
         <div className="mt-6">
-          <h2 className="mb-3 font-aspekta font-medium text-lg text-foreground tracking-[-0.015em]">Engagement</h2>
+          <h2 className="display-ss02 mb-3 font-semibold text-lg text-pho-primary">Engagement</h2>
           <EngagementChart points={series} window={window} />
         </div>
       </div>

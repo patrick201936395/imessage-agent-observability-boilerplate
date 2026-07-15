@@ -16,7 +16,12 @@ dashboard (Next.js) ── /api/observ/* ─────────────
 |---|---|
 | `packages/core` | Ingestion SDK + `schema.sql`. Bounded write queue, idempotent inserts, sticky-channel resolution, opt-out helpers. |
 | `packages/adapters/spectrum-imessage` | Reference adapter: Spectrum (spectrum-ts) iMessage → normalized events. Copy it to write your own. |
-| `apps/dashboard` | Next.js 16 + Tailwind v4 dashboard: Analytics, Inbox (observe + reply), Contacts. |
+| `apps/dashboard` | Next.js 16 + Tailwind v4 dashboard styled with [Pho](https://pho-ui.com) (`@photon-ai/pho-ui`): Analytics, Inbox (observe + reply), Contacts. |
+
+The dashboard self-hosts its fonts from `apps/dashboard/public/fonts/`. Azeret
+Mono and Instrument Serif (both OFL) are included; **PolySans is commercial and
+not distributed here** — without it the UI falls back to your system sans. If
+you have a license, drop `PolySansVF.woff2` into that folder (gitignored).
 
 ## Quick start
 

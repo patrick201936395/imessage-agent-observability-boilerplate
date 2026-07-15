@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Shared page-top chrome: eyebrow + title + optional description/action. */
+/** Shared page-top chrome: mono eyebrow + PolySans display title + optional description/action. */
 export function PageHeader({
   eyebrow,
   title,
@@ -14,20 +14,17 @@ export function PageHeader({
 }) {
   return (
     <header className="pb-9">
-      <p className="font-inter font-medium text-2xs text-label uppercase tracking-[0.18em]">{eyebrow}</p>
+      {/* Azeret Mono, normal case — Pho bans all-caps small text. */}
+      <p className="font-mono text-pho-tertiary text-xs">{eyebrow}</p>
       {action ? (
         <div className="mt-2 flex items-baseline justify-between gap-6">
-          <h1 className="min-w-0 font-aspekta font-medium text-2xl text-foreground tracking-[-0.015em]">
-            {title}
-          </h1>
+          <h1 className="display-ss02 min-w-0 font-semibold text-display-xs text-pho-primary">{title}</h1>
           <div className="shrink-0">{action}</div>
         </div>
       ) : (
-        <h1 className="mt-2 font-aspekta font-medium text-2xl text-foreground tracking-[-0.015em]">{title}</h1>
+        <h1 className="display-ss02 mt-2 font-semibold text-display-xs text-pho-primary">{title}</h1>
       )}
-      {description ? (
-        <p className="mt-2 max-w-160 font-inter text-[13px] text-label leading-[1.55]">{description}</p>
-      ) : null}
+      {description ? <p className="mt-2 max-w-160 text-pho-tertiary text-sm">{description}</p> : null}
     </header>
   );
 }
