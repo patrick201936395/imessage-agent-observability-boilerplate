@@ -81,6 +81,59 @@ export function createSpectrumIMessageAdapter(
 export const spectrumIMessageAdapter: PlatformAdapter<SpectrumIMessageLike> =
   createSpectrumIMessageAdapter();
 
+/** Anything that can deliver content to a conversation (a Spectrum space). */
+export interface SpaceLike {
+  send(...content: unknown[]): Promise<unknown>;
+}
+
+/**
+ * Space resolution for outbound sends — control endpoint included.
+ *
+ * A live-spaces map (filled from inbound events) is empty after every
+ * redeploy, so a control-endpoint send that only does spaces.get(handle)
+ * fails until the person texts again. resolve() adds mint-on-miss: live map
+ * first, then space creation from the bare handle — Spectrum can mint a DM
+ * space with no inbound event this boot.
+ *
+ *   const spaces = createSpaceResolver({ mint: (h) => im.space.create(h) });
+ *   // inbound loop:            spaces.remember(msg.sender.id, space);
+ *   // any outbound (control /send, webhooks, broadcasts):
+ *   const space = await spaces.resolve(conversationId);
+ *   if (space) await space.send(text);
+ *
+ * Minting is iMessage-handle-gated (E.164 by default) because other
+ * platforms' sender ids aren't phone numbers and keep live-space-only
+ * semantics; pass handlePattern to widen it.
+ */
+export function createSpaceResolver<S extends SpaceLike>(options: {
+  mint: (handle: string) => Promise<S>;
+  handlePattern?: RegExp;
+}): {
+  remember(handle: string, space: S): void;
+  resolve(handle: string): Promise<S | null>;
+} {
+  const live = new Map<string, S>();
+  const pattern = options.handlePattern ?? /^\+\d{7,15}$/;
+  return {
+    remember(handle, space) {
+      live.set(handle, space);
+    },
+    async resolve(handle) {
+      const cached = live.get(handle);
+      if (cached) return cached;
+      if (!pattern.test(handle)) return null;
+      try {
+        const space = await options.mint(handle);
+        live.set(handle, space);
+        return space;
+      } catch (err) {
+        console.error(`space mint failed for …${handle.slice(-4)}`, err);
+        return null;
+      }
+    },
+  };
+}
+
 /**
  * Helper for the outbound side. Call after each space.send():
  *
