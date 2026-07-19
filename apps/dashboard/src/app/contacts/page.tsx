@@ -18,6 +18,9 @@ export default function ContactsPageView() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<ContactsPage | null>(null);
+  // Persistent failure must not read as a perpetual skeleton; the next
+  // successful poll clears it.
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -28,9 +31,15 @@ export default function ContactsPageView() {
         const d = await res.json();
         // A response for a search/page the user has already left (or a slower
         // earlier poll) must never overwrite fresher results.
-        if (!signal.aborted && !d.error) setData(d);
+        if (signal.aborted) return;
+        if (d.error) {
+          setError(String(d.error));
+          return;
+        }
+        setError(null);
+        setData(d);
       } catch {
-        /* best-effort */
+        if (!signal.aborted) setError("Failed to load contacts");
       }
     },
     [search, page]
@@ -91,7 +100,14 @@ export default function ContactsPageView() {
               </tr>
             </thead>
             <tbody>
-              {data === null
+              {data === null && error ? (
+                <tr>
+                  <td className="px-5 py-10 text-center text-pho-error text-sm" colSpan={5}>
+                    {error}
+                  </td>
+                </tr>
+              ) : null}
+              {data === null && !error
                 ? [0, 1, 2].map((i) => (
                     <tr className="border-pho-secondary border-b last:border-0" key={i}>
                       <td className="px-5 py-3">

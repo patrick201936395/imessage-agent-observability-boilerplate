@@ -24,6 +24,9 @@ export function ConversationList() {
   const [convos, setConvos] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState(false);
+  // Distinguishes "endpoint failing" from the genuine empty state below; the
+  // next successful poll clears it.
+  const [error, setError] = useState(false);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -32,9 +35,15 @@ export function ConversationList() {
         const data = await res.json();
         // Stale responses (typed-past searches, slower earlier polls) must
         // never overwrite fresher results.
-        if (!signal.aborted && Array.isArray(data)) setConvos(data);
+        if (signal.aborted) return;
+        if (Array.isArray(data)) {
+          setError(false);
+          setConvos(data);
+        } else {
+          setError(true);
+        }
       } catch {
-        /* best-effort poll */
+        if (!signal.aborted) setError(true);
       } finally {
         if (!signal.aborted) setLoaded(true);
       }
@@ -84,7 +93,10 @@ export function ConversationList() {
               </div>
             ))
           : null}
-        {loaded && convos.length === 0 ? (
+        {loaded && convos.length === 0 && error ? (
+          <p className="px-5 py-8 text-center text-pho-error text-sm">Failed to load conversations.</p>
+        ) : null}
+        {loaded && convos.length === 0 && !error ? (
           <p className="px-5 py-8 text-pho-secondary text-sm">
             {search ? "No matching conversations." : "No conversations yet."}
           </p>
