@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { IconSearch } from "@tabler/icons-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Input } from "@photon-ai/pho-ui/components/input";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import type { Conversation } from "@/server/observ";
@@ -49,7 +49,7 @@ export function ConversationList() {
         <h1 className="display-ss02 font-semibold text-display-xs text-pho-primary">Messages</h1>
         <div className="mt-3">
           <Input
-            icon={IconSearch}
+            icon={MagnifyingGlassIcon}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name or handle"
             size="sm"

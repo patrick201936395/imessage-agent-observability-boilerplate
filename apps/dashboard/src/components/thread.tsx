@@ -119,12 +119,20 @@ export function Thread({ conversationId }: { conversationId: string }) {
                   // Outbound bubbles are tinted per-message by channel (registry),
                   // so a mid-thread SMS fallback is visible among iMessage blue.
                   style={out ? { background: channelDef(m.channel).color } : undefined}
-                  className={`squircle rounded-2xl px-3.5 py-2 text-sm ${
+                  className={`squircle whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${
                     out ? "text-pho-white" : "border border-pho-secondary bg-pho-primary text-pho-primary"
                   }`}
                 >
                   {m.contentType === "text" || m.contentType === "card" ? (
-                    m.text || <span className="opacity-60">{m.contentType}</span>
+                    // Whitespace-only bodies are real messages (players send "\n"
+                    // or " ") — show them explicitly instead of an empty bubble.
+                    m.text?.trim() ? (
+                      m.text
+                    ) : (
+                      <span className="opacity-60">
+                        {m.text ? "whitespace" : m.contentType}
+                      </span>
+                    )
                   ) : (
                     <span className="opacity-70">[{m.contentType}]</span>
                   )}

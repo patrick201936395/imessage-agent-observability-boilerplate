@@ -6,7 +6,7 @@ import { CHANNELS, channelDef } from "@/channels.config";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/skeleton";
 import { StatTile } from "@/components/stat-tile";
-import { WindowSwitcher, type WindowKey } from "@/components/window-switcher";
+import { useWindowSelection, WindowSwitcher } from "@/components/window-switcher";
 import { EngagementChart } from "@/components/engagement-chart";
 import { api } from "@/lib/api";
 import { ratio } from "@/lib/format";
@@ -47,29 +47,42 @@ function ChannelMixBar({ stats }: { stats: MessageStats }) {
 }
 
 export default function AnalyticsPage() {
-  const [window, setWindow] = useState<WindowKey>("24h");
+  // Persisted across route changes — navigating away and back keeps the pick.
+  const [window, setWindow] = useWindowSelection();
   const [stats, setStats] = useState<MessageStats | null>(null);
   // null = not loaded yet (skeleton); [] = loaded, genuinely empty.
   const [series, setSeries] = useState<SeriesPoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [s, se] = await Promise.all([
-        fetch(api(`/api/observ/stats?window=${window}`)).then((r) => r.json()),
-        fetch(api(`/api/observ/series?window=${window}`)).then((r) => r.json()),
-      ]);
-      if (s?.error) {
-        setError(s.error);
-        return;
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const [s, se] = await Promise.all([
+          fetch(api(`/api/observ/stats?window=${window}`), { signal }).then((r) => r.json()),
+          fetch(api(`/api/observ/series?window=${window}`), { signal }).then((r) => r.json()),
+        ]);
+        // A response for a window the user has already left must never commit —
+        // without this, the mount-time "24h" fetch can land AFTER the restored
+        // selection's fetch and silently overwrite it (switcher says 7d, data
+        // says 24h). The abort tie makes response order irrelevant.
+        if (signal.aborted) {
+          return;
+        }
+        if (s?.error) {
+          setError(s.error);
+          return;
+        }
+        setError(null);
+        setStats(s);
+        setSeries(Array.isArray(se) ? se : []);
+      } catch {
+        if (!signal.aborted) {
+          setError("Failed to load analytics");
+        }
       }
-      setError(null);
-      setStats(s);
-      setSeries(Array.isArray(se) ? se : []);
-    } catch {
-      setError("Failed to load analytics");
-    }
-  }, [window]);
+    },
+    [window]
+  );
 
   // Window change refetches into stale data — drop to skeletons, not old numbers.
   useEffect(() => {
@@ -78,9 +91,13 @@ export default function AnalyticsPage() {
   }, [window]);
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 10_000);
-    return () => clearInterval(id);
+    const ctrl = new AbortController();
+    load(ctrl.signal);
+    const id = setInterval(() => load(ctrl.signal), 10_000);
+    return () => {
+      ctrl.abort();
+      clearInterval(id);
+    };
   }, [load]);
 
   const count = (key: string) => stats?.channels.find((c) => c.channel === key)?.total ?? 0;
@@ -95,7 +112,6 @@ export default function AnalyticsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-8 py-8">
         <PageHeader
-          eyebrow="agent / observability"
           title="Analytics"
           description="Live message volume and channel mix for your agent. Channels are registry-driven — add one in channels.config.ts and it appears everywhere."
           action={<WindowSwitcher onChange={setWindow} value={window} />}

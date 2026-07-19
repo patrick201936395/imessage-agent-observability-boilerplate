@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChartBar, IconMessage, IconUsers } from "@tabler/icons-react";
+import { ChartBarIcon, ChatCircleIcon, UsersIcon } from "@phosphor-icons/react";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import { Separator } from "@photon-ai/pho-ui/components/separator";
 import type { ComponentType } from "react";
 import PhotonIcon from "./icons/photon-icon";
+import { ThemeToggle } from "./theme-toggle";
 
 interface NavItem {
   href: string;
   label: string;
-  Icon: ComponentType<{ className?: string; stroke?: number }>;
+  Icon: ComponentType<{ className?: string }>;
 }
 
 const ITEMS: NavItem[] = [
-  { href: "/analytics", label: "Analytics", Icon: IconChartBar },
-  { href: "/inbox", label: "Inbox", Icon: IconMessage },
-  { href: "/contacts", label: "Contacts", Icon: IconUsers },
+  { href: "/analytics", label: "Analytics", Icon: ChartBarIcon },
+  { href: "/inbox", label: "Inbox", Icon: ChatCircleIcon },
+  { href: "/contacts", label: "Contacts", Icon: UsersIcon },
 ];
 
 // Expanded 232px rail, per Pho's nav pattern: same background as the page
@@ -27,18 +28,25 @@ export function NavRail() {
   const pathname = usePathname();
   return (
     <aside className="flex h-full w-58 shrink-0 flex-col border-pho-secondary border-r bg-pho-page px-3 pt-6 pb-8">
-      {/* identity header */}
-      <Link className="flex items-center gap-3 px-2 pb-5" href="/analytics">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pho-tertiary ring-1 ring-black/10">
-          <PhotonIcon className="size-4 text-pho-primary" />
-        </span>
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-medium text-pho-primary text-sm leading-[1.15] tracking-[-0.01em]">
-            Photon
+      {/* Identity header — carries the product context for every page, so
+          individual pages don't repeat an eyebrow. Follows the dashboard rail
+          convention: leading mark slot, name owns the line, badge flush right,
+          subtitle on a second line aligned under the name. The mark renders
+          bare and monochrome (currentColor): Photon's brand rule — never boxed
+          into a chip, never tinted. */}
+      <Link className="flex items-start gap-2.5 px-2 pb-5" href="/analytics">
+        <PhotonIcon className="mt-0.5 size-5 shrink-0 text-pho-primary" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate font-medium text-pho-primary text-sm leading-[1.15] tracking-[-0.01em]">
+              Photon
+            </span>
+            <Badge className="shrink-0 whitespace-nowrap" color="gray" size="sm">
+              Open Source
+            </Badge>
           </span>
-          <Badge className="whitespace-nowrap" color="brand" size="sm">
-            Open Source
-          </Badge>
+          {/* Azeret Mono, normal case — Pho bans all-caps small text. */}
+          <span className="font-mono text-[11px] text-pho-tertiary leading-4">agent / observability</span>
         </span>
       </Link>
 
@@ -58,12 +66,17 @@ export function NavRail() {
               href={href}
               key={href}
             >
-              <Icon className="size-3.5 shrink-0" stroke={1.75} />
+              <Icon className="size-3.5 shrink-0" />
               {label}
             </Link>
           );
         })}
       </nav>
+
+      {/* Footer — theme toggle, styled as a nav row so the rail stays one rhythm. */}
+      <div className="mt-auto">
+        <ThemeToggle />
+      </div>
     </aside>
   );
 }

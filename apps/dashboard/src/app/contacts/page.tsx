@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { IconMessage, IconSearch } from "@tabler/icons-react";
+import { ChatCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import { Button } from "@photon-ai/pho-ui/components/button";
 import { Input } from "@photon-ai/pho-ui/components/input";
@@ -48,14 +48,13 @@ export default function ContactsPageView() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-8 py-8">
         <PageHeader
-          eyebrow="agent / observability"
           title="Contacts"
           description="Everyone your agent has talked to, learned from live traffic."
         />
 
         <div className="mb-4">
           <Input
-            icon={IconSearch}
+            icon={MagnifyingGlassIcon}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or handle"
             size="sm"
@@ -136,7 +135,7 @@ export default function ContactsPageView() {
                       className="inline-flex size-8 items-center justify-center rounded-lg text-pho-tertiary transition-colors duration-100 hover:bg-pho-tertiary hover:text-pho-primary"
                       href={`/inbox/${encodeURIComponent(c.handle)}`}
                     >
-                      <IconMessage className="size-4" stroke={1.75} />
+                      <ChatCircleIcon className="size-4" />
                     </Link>
                   </td>
                 </tr>
