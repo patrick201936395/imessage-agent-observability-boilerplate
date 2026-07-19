@@ -48,7 +48,8 @@ function ChannelMixBar({ stats }: { stats: MessageStats }) {
 
 export default function AnalyticsPage() {
   // Persisted across route changes — navigating away and back keeps the pick.
-  const [window, setWindow] = useWindowSelection();
+  // Named to avoid shadowing the DOM global `window` for future edits here.
+  const [selectedWindow, setSelectedWindow] = useWindowSelection();
   const [stats, setStats] = useState<MessageStats | null>(null);
   // null = not loaded yet (skeleton); [] = loaded, genuinely empty.
   const [series, setSeries] = useState<SeriesPoint[] | null>(null);
@@ -58,8 +59,8 @@ export default function AnalyticsPage() {
     async (signal: AbortSignal) => {
       try {
         const [s, se] = await Promise.all([
-          fetch(api(`/api/observ/stats?window=${window}`), { signal }).then((r) => r.json()),
-          fetch(api(`/api/observ/series?window=${window}`), { signal }).then((r) => r.json()),
+          fetch(api(`/api/observ/stats?window=${selectedWindow}`), { signal }).then((r) => r.json()),
+          fetch(api(`/api/observ/series?window=${selectedWindow}`), { signal }).then((r) => r.json()),
         ]);
         // A response for a window the user has already left must never commit —
         // without this, the mount-time "24h" fetch can land AFTER the restored
@@ -68,8 +69,10 @@ export default function AnalyticsPage() {
         if (signal.aborted) {
           return;
         }
-        if (s?.error) {
-          setError(s.error);
+        // Either endpoint failing is an error — a series {error} payload must
+        // not be coerced into an empty chart with no indication.
+        if (s?.error || se?.error) {
+          setError(s?.error ?? se?.error);
           return;
         }
         setError(null);
@@ -81,21 +84,28 @@ export default function AnalyticsPage() {
         }
       }
     },
-    [window]
+    [selectedWindow]
   );
 
   // Window change refetches into stale data — drop to skeletons, not old numbers.
   useEffect(() => {
     setStats(null);
     setSeries(null);
-  }, [window]);
+  }, [selectedWindow]);
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    load(ctrl.signal);
-    const id = setInterval(() => load(ctrl.signal), 10_000);
+    // One controller per poll, aborting the previous — a slow poll landing
+    // after a newer one must not overwrite fresher same-window data.
+    let ctrl: AbortController | null = null;
+    const run = () => {
+      ctrl?.abort();
+      ctrl = new AbortController();
+      load(ctrl.signal);
+    };
+    run();
+    const id = setInterval(run, 10_000);
     return () => {
-      ctrl.abort();
+      ctrl?.abort();
       clearInterval(id);
     };
   }, [load]);
@@ -114,7 +124,7 @@ export default function AnalyticsPage() {
         <PageHeader
           title="Analytics"
           description="Live message volume and channel mix for your agent. Channels are registry-driven — add one in channels.config.ts and it appears everywhere."
-          action={<WindowSwitcher onChange={setWindow} value={window} />}
+          action={<WindowSwitcher onChange={setSelectedWindow} value={selectedWindow} />}
         />
 
         {error ? (
@@ -170,7 +180,7 @@ export default function AnalyticsPage() {
 
         <div className="mt-6">
           <h2 className="display-ss02 mb-3 font-semibold text-lg text-pho-primary">Engagement</h2>
-          <EngagementChart points={series} window={window} />
+          <EngagementChart points={series} window={selectedWindow} />
         </div>
       </div>
     </div>

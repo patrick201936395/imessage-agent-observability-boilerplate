@@ -19,20 +19,36 @@ export default function ContactsPageView() {
   const [page, setPage] = useState(0);
   const [data, setData] = useState<ContactsPage | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(api(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`));
-      const d = await res.json();
-      if (!d.error) setData(d);
-    } catch {
-      /* best-effort */
-    }
-  }, [search, page]);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const res = await fetch(api(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`), {
+          signal,
+        });
+        const d = await res.json();
+        // A response for a search/page the user has already left (or a slower
+        // earlier poll) must never overwrite fresher results.
+        if (!signal.aborted && !d.error) setData(d);
+      } catch {
+        /* best-effort */
+      }
+    },
+    [search, page]
+  );
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 12_000);
-    return () => clearInterval(id);
+    let ctrl: AbortController | null = null;
+    const run = () => {
+      ctrl?.abort();
+      ctrl = new AbortController();
+      load(ctrl.signal);
+    };
+    run();
+    const id = setInterval(run, 12_000);
+    return () => {
+      ctrl?.abort();
+      clearInterval(id);
+    };
   }, [load]);
 
   useEffect(() => {

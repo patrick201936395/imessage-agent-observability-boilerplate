@@ -112,7 +112,13 @@ export function createSpaceResolver<S extends SpaceLike>(options: {
   remember(handle: string, space: S): void;
   resolve(handle: string): Promise<S | null>;
 } {
+  // One entry per conversation handle — the same lifetime and growth profile
+  // as the live-sessions map every agent already keeps, so no size bound.
   const live = new Map<string, S>();
+  // In-flight mints, memoized so concurrent resolve() calls for one handle
+  // share a single mint instead of creating redundant spaces. Failures are
+  // not cached: the entry clears and the next resolve() retries.
+  const minting = new Map<string, Promise<S | null>>();
   const pattern = options.handlePattern ?? /^\+\d{7,15}$/;
   return {
     remember(handle, space) {
@@ -122,14 +128,23 @@ export function createSpaceResolver<S extends SpaceLike>(options: {
       const cached = live.get(handle);
       if (cached) return cached;
       if (!pattern.test(handle)) return null;
-      try {
-        const space = await options.mint(handle);
-        live.set(handle, space);
-        return space;
-      } catch (err) {
-        console.error(`space mint failed for …${handle.slice(-4)}`, err);
-        return null;
-      }
+      const inFlight = minting.get(handle);
+      if (inFlight) return inFlight;
+      const mint = options
+        .mint(handle)
+        .then((space) => {
+          live.set(handle, space);
+          return space;
+        })
+        .catch((err: unknown) => {
+          console.error(`space mint failed for …${handle.slice(-4)}`, err);
+          return null;
+        })
+        .finally(() => {
+          minting.delete(handle);
+        });
+      minting.set(handle, mint);
+      return mint;
     },
   };
 }

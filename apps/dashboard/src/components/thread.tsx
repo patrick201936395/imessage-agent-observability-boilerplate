@@ -130,7 +130,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
                       m.text
                     ) : (
                       <span className="opacity-60">
-                        {m.text ? "whitespace" : m.contentType}
+                        [{m.text ? "whitespace" : m.contentType}]
                       </span>
                     )
                   ) : (
