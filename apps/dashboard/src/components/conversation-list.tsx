@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { IconSearch } from "@tabler/icons-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Input } from "@photon-ai/pho-ui/components/input";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import type { Conversation } from "@/server/observ";
@@ -24,23 +24,46 @@ export function ConversationList() {
   const [convos, setConvos] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState(false);
+  // Distinguishes "endpoint failing" from the genuine empty state below; the
+  // next successful poll clears it.
+  const [error, setError] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(api(`/api/observ/conversations?search=${encodeURIComponent(search)}`));
-      const data = await res.json();
-      if (Array.isArray(data)) setConvos(data);
-    } catch {
-      /* best-effort poll */
-    } finally {
-      setLoaded(true);
-    }
-  }, [search]);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const res = await fetch(api(`/api/observ/conversations?search=${encodeURIComponent(search)}`), { signal });
+        const data = await res.json();
+        // Stale responses (typed-past searches, slower earlier polls) must
+        // never overwrite fresher results.
+        if (signal.aborted) return;
+        if (Array.isArray(data)) {
+          setError(false);
+          setConvos(data);
+        } else {
+          setError(true);
+        }
+      } catch {
+        if (!signal.aborted) setError(true);
+      } finally {
+        if (!signal.aborted) setLoaded(true);
+      }
+    },
+    [search]
+  );
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 8_000);
-    return () => clearInterval(id);
+    let ctrl: AbortController | null = null;
+    const run = () => {
+      ctrl?.abort();
+      ctrl = new AbortController();
+      load(ctrl.signal);
+    };
+    run();
+    const id = setInterval(run, 8_000);
+    return () => {
+      ctrl?.abort();
+      clearInterval(id);
+    };
   }, [load]);
 
   return (
@@ -49,7 +72,7 @@ export function ConversationList() {
         <h1 className="display-ss02 font-semibold text-display-xs text-pho-primary">Messages</h1>
         <div className="mt-3">
           <Input
-            icon={IconSearch}
+            icon={MagnifyingGlassIcon}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name or handle"
             size="sm"
@@ -70,7 +93,10 @@ export function ConversationList() {
               </div>
             ))
           : null}
-        {loaded && convos.length === 0 ? (
+        {loaded && convos.length === 0 && error ? (
+          <p className="px-5 py-8 text-center text-pho-error text-sm">Failed to load conversations.</p>
+        ) : null}
+        {loaded && convos.length === 0 && !error ? (
           <p className="px-5 py-8 text-pho-secondary text-sm">
             {search ? "No matching conversations." : "No conversations yet."}
           </p>

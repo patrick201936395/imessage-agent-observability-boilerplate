@@ -20,12 +20,14 @@ export function Avatar({ name, seed, size = 36 }: { name?: string | null; seed: 
   const h = hue(seed);
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-medium text-pho-primary/70 ring-1 ring-black/6"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-medium text-pho-primary/70 border border-pho-secondary"
       style={{
         width: size,
         height: size,
         fontSize: size * 0.34,
-        background: `linear-gradient(135deg, hsl(${h} 60% 92%), hsl(${(h + 40) % 360} 55% 86%))`,
+        // light-dark() per stop: same hue both palettes, pastel in light,
+        // deep tint in dark. Resolves against pho's data-mode color-scheme.
+        background: `linear-gradient(135deg, light-dark(hsl(${h} 60% 92%), hsl(${h} 40% 26%)), light-dark(hsl(${(h + 40) % 360} 55% 86%), hsl(${(h + 40) % 360} 35% 20%)))`,
       }}
     >
       {label || (

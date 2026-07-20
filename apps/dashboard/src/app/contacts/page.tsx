@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { IconMessage, IconSearch } from "@tabler/icons-react";
+import { ChatCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import { Button } from "@photon-ai/pho-ui/components/button";
 import { Input } from "@photon-ai/pho-ui/components/input";
@@ -18,21 +18,46 @@ export default function ContactsPageView() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<ContactsPage | null>(null);
+  // Persistent failure must not read as a perpetual skeleton; the next
+  // successful poll clears it.
+  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(api(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`));
-      const d = await res.json();
-      if (!d.error) setData(d);
-    } catch {
-      /* best-effort */
-    }
-  }, [search, page]);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const res = await fetch(api(`/api/observ/contacts?search=${encodeURIComponent(search)}&page=${page}`), {
+          signal,
+        });
+        const d = await res.json();
+        // A response for a search/page the user has already left (or a slower
+        // earlier poll) must never overwrite fresher results.
+        if (signal.aborted) return;
+        if (d.error) {
+          setError(String(d.error));
+          return;
+        }
+        setError(null);
+        setData(d);
+      } catch {
+        if (!signal.aborted) setError("Failed to load contacts");
+      }
+    },
+    [search, page]
+  );
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 12_000);
-    return () => clearInterval(id);
+    let ctrl: AbortController | null = null;
+    const run = () => {
+      ctrl?.abort();
+      ctrl = new AbortController();
+      load(ctrl.signal);
+    };
+    run();
+    const id = setInterval(run, 12_000);
+    return () => {
+      ctrl?.abort();
+      clearInterval(id);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -48,14 +73,13 @@ export default function ContactsPageView() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-8 py-8">
         <PageHeader
-          eyebrow="agent / observability"
           title="Contacts"
           description="Everyone your agent has talked to, learned from live traffic."
         />
 
         <div className="mb-4">
           <Input
-            icon={IconSearch}
+            icon={MagnifyingGlassIcon}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or handle"
             size="sm"
@@ -76,7 +100,14 @@ export default function ContactsPageView() {
               </tr>
             </thead>
             <tbody>
-              {data === null
+              {data === null && error ? (
+                <tr>
+                  <td className="px-5 py-10 text-center text-pho-error text-sm" colSpan={5}>
+                    {error}
+                  </td>
+                </tr>
+              ) : null}
+              {data === null && !error
                 ? [0, 1, 2].map((i) => (
                     <tr className="border-pho-secondary border-b last:border-0" key={i}>
                       <td className="px-5 py-3">
@@ -136,7 +167,7 @@ export default function ContactsPageView() {
                       className="inline-flex size-8 items-center justify-center rounded-lg text-pho-tertiary transition-colors duration-100 hover:bg-pho-tertiary hover:text-pho-primary"
                       href={`/inbox/${encodeURIComponent(c.handle)}`}
                     >
-                      <IconMessage className="size-4" stroke={1.75} />
+                      <ChatCircleIcon className="size-4" />
                     </Link>
                   </td>
                 </tr>

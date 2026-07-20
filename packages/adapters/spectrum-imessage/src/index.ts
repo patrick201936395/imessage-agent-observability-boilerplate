@@ -81,6 +81,74 @@ export function createSpectrumIMessageAdapter(
 export const spectrumIMessageAdapter: PlatformAdapter<SpectrumIMessageLike> =
   createSpectrumIMessageAdapter();
 
+/** Anything that can deliver content to a conversation (a Spectrum space). */
+export interface SpaceLike {
+  send(...content: unknown[]): Promise<unknown>;
+}
+
+/**
+ * Space resolution for outbound sends — control endpoint included.
+ *
+ * A live-spaces map (filled from inbound events) is empty after every
+ * redeploy, so a control-endpoint send that only does spaces.get(handle)
+ * fails until the person texts again. resolve() adds mint-on-miss: live map
+ * first, then space creation from the bare handle — Spectrum can mint a DM
+ * space with no inbound event this boot.
+ *
+ *   const spaces = createSpaceResolver({ mint: (h) => im.space.create(h) });
+ *   // inbound loop:            spaces.remember(msg.sender.id, space);
+ *   // any outbound (control /send, webhooks, broadcasts):
+ *   const space = await spaces.resolve(conversationId);
+ *   if (space) await space.send(text);
+ *
+ * Minting is iMessage-handle-gated (E.164 by default) because other
+ * platforms' sender ids aren't phone numbers and keep live-space-only
+ * semantics; pass handlePattern to widen it.
+ */
+export function createSpaceResolver<S extends SpaceLike>(options: {
+  mint: (handle: string) => Promise<S>;
+  handlePattern?: RegExp;
+}): {
+  remember(handle: string, space: S): void;
+  resolve(handle: string): Promise<S | null>;
+} {
+  // One entry per conversation handle — the same lifetime and growth profile
+  // as the live-sessions map every agent already keeps, so no size bound.
+  const live = new Map<string, S>();
+  // In-flight mints, memoized so concurrent resolve() calls for one handle
+  // share a single mint instead of creating redundant spaces. Failures are
+  // not cached: the entry clears and the next resolve() retries.
+  const minting = new Map<string, Promise<S | null>>();
+  const pattern = options.handlePattern ?? /^\+\d{7,15}$/;
+  return {
+    remember(handle, space) {
+      live.set(handle, space);
+    },
+    async resolve(handle) {
+      const cached = live.get(handle);
+      if (cached) return cached;
+      if (!pattern.test(handle)) return null;
+      const inFlight = minting.get(handle);
+      if (inFlight) return inFlight;
+      const mint = options
+        .mint(handle)
+        .then((space) => {
+          live.set(handle, space);
+          return space;
+        })
+        .catch((err: unknown) => {
+          console.error(`space mint failed for …${handle.slice(-4)}`, err);
+          return null;
+        })
+        .finally(() => {
+          minting.delete(handle);
+        });
+      minting.set(handle, mint);
+      return mint;
+    },
+  };
+}
+
 /**
  * Helper for the outbound side. Call after each space.send():
  *
