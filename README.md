@@ -1,5 +1,13 @@
 # Agent Observability Template
 
+
+
+<img width="3430" height="1880" alt="CleanShot 2026-08-19 at 16 38 37@2x" src="https://github.com/user-attachments/assets/c5547ea2-fba0-4489-a1bb-09c04e6a7d9f" />
+
+
+
+
+
 Observability for chat-based agents (iMessage, WhatsApp, Telegram, SMS, …):
 message volume, channel mix, live inbox with human-in-loop replies, contacts,
 and opt-out compliance — on a normalized schema so every platform looks the same.
