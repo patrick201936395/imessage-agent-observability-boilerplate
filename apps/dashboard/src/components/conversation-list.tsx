@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Input } from "@photon-ai/pho-ui/components/input";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
-import type { Conversation } from "@/server/observ";
+import type { Conversation } from "@/contracts/observ";
 import { Avatar } from "./avatar";
 import { ChannelBadge } from "./channel-badge";
 import { Skeleton } from "./skeleton";
 import { api } from "@/lib/api";
 import { formatHandle, relativeTime } from "@/lib/format";
+import { useAbortablePolling } from "@/hooks/use-abortable-polling";
 
 function activeId(pathname: string): string | null {
   const m = pathname.match(/^\/inbox\/(.+)$/);
@@ -51,20 +52,7 @@ export function ConversationList() {
     [search]
   );
 
-  useEffect(() => {
-    let ctrl: AbortController | null = null;
-    const run = () => {
-      ctrl?.abort();
-      ctrl = new AbortController();
-      load(ctrl.signal);
-    };
-    run();
-    const id = setInterval(run, 8_000);
-    return () => {
-      ctrl?.abort();
-      clearInterval(id);
-    };
-  }, [load]);
+  useAbortablePolling(load, 8_000);
 
   return (
     <div className="flex h-full w-[360px] shrink-0 flex-col border-pho-secondary border-r bg-pho-page">

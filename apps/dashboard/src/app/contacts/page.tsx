@@ -6,13 +6,14 @@ import { ChatCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Badge } from "@photon-ai/pho-ui/components/badge";
 import { Button } from "@photon-ai/pho-ui/components/button";
 import { Input } from "@photon-ai/pho-ui/components/input";
-import type { ContactsPage } from "@/server/observ";
+import type { ContactsPage } from "@/contracts/observ";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/skeleton";
 import { Avatar } from "@/components/avatar";
 import { ChannelBadge } from "@/components/channel-badge";
 import { api } from "@/lib/api";
 import { formatDate, formatHandle } from "@/lib/format";
+import { useAbortablePolling } from "@/hooks/use-abortable-polling";
 
 export default function ContactsPageView() {
   const [search, setSearch] = useState("");
@@ -45,20 +46,7 @@ export default function ContactsPageView() {
     [search, page]
   );
 
-  useEffect(() => {
-    let ctrl: AbortController | null = null;
-    const run = () => {
-      ctrl?.abort();
-      ctrl = new AbortController();
-      load(ctrl.signal);
-    };
-    run();
-    const id = setInterval(run, 12_000);
-    return () => {
-      ctrl?.abort();
-      clearInterval(id);
-    };
-  }, [load]);
+  useAbortablePolling(load, 12_000);
 
   useEffect(() => {
     setPage(0);

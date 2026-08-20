@@ -5,6 +5,17 @@
  * concurrent dashboard clients collapse to one query per TTL window.
  */
 import { AGENT_ID, db } from "./db";
+import {
+  WINDOWS,
+  type ChannelStat,
+  type Contact,
+  type ContactsPage,
+  type Conversation,
+  type Message,
+  type MessageStats,
+  type SeriesPoint,
+  type Window,
+} from "@/contracts/observ";
 
 function fail(message: string, status = 500): never {
   const err = new Error(message) as Error & { status: number };
@@ -35,9 +46,6 @@ function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T>
 }
 
 // ---- windows -----------------------------------------------------------------
-export type Window = "1h" | "24h" | "7d" | "30d";
-export const WINDOWS: Window[] = ["1h", "24h", "7d", "30d"];
-
 const WINDOW_MS: Record<Window, number> = {
   "1h": 3_600_000,
   "24h": 86_400_000,
@@ -56,25 +64,9 @@ export function normalizeWindow(raw: string | null | undefined): Window {
 }
 
 const sinceIso = (w: Window) => new Date(Date.now() - WINDOW_MS[w]).toISOString();
-const n = (v: unknown): number => Number(v ?? 0);
+const n = (v: number | null | undefined): number => Number(v ?? 0);
 
 // ---- stats -------------------------------------------------------------------
-export interface ChannelStat {
-  channel: string;
-  inbound: number;
-  outbound: number;
-  total: number;
-  conversations: number;
-}
-
-export interface MessageStats {
-  window: Window;
-  total: number;
-  inbound: number;
-  outbound: number;
-  conversations: number;
-  channels: ChannelStat[];
-}
 
 export function messageStats(window: Window): Promise<MessageStats> {
   return cached(`stats:${window}`, 4_000, async () => {
@@ -85,8 +77,8 @@ export function messageStats(window: Window): Promise<MessageStats> {
     ]);
     if (chanRes.error) fail(chanRes.error.message);
     if (convRes.error) fail(convRes.error.message);
-    const channels = ((chanRes.data as Record<string, unknown>[]) ?? []).map((r) => ({
-      channel: String(r.channel),
+    const channels: ChannelStat[] = (chanRes.data ?? []).map((r) => ({
+      channel: r.channel,
       inbound: n(r.inbound),
       outbound: n(r.outbound),
       total: n(r.total),
@@ -104,13 +96,6 @@ export function messageStats(window: Window): Promise<MessageStats> {
 }
 
 // ---- series ------------------------------------------------------------------
-export interface SeriesPoint {
-  ts: string;
-  inbound: number;
-  outbound: number;
-  total: number;
-}
-
 export function messageSeries(window: Window): Promise<SeriesPoint[]> {
   return cached(`series:${window}`, 4_000, async () => {
     const { data, error } = await db().rpc("obs_message_series", {
@@ -119,8 +104,8 @@ export function messageSeries(window: Window): Promise<SeriesPoint[]> {
       agent: AGENT_ID,
     });
     if (error) fail(error.message);
-    return ((data as Record<string, unknown>[]) ?? []).map((r) => ({
-      ts: String(r.ts),
+    return (data ?? []).map((r) => ({
+      ts: r.ts,
       inbound: n(r.inbound),
       outbound: n(r.outbound),
       total: n(r.total),
@@ -129,16 +114,6 @@ export function messageSeries(window: Window): Promise<SeriesPoint[]> {
 }
 
 // ---- conversations -------------------------------------------------------------
-export interface Conversation {
-  conversationId: string;
-  displayName: string | null;
-  channel: string | null;
-  lastText: string | null;
-  lastDirection: "inbound" | "outbound" | null;
-  lastAt: string | null;
-  optedOut: string | null;
-}
-
 export function listConversations(search?: string): Promise<Conversation[]> {
   const term = search?.trim() ? search.trim() : null;
   return cached(`convos:${term ?? ""}`, 3_000, async () => {
@@ -148,30 +123,19 @@ export function listConversations(search?: string): Promise<Conversation[]> {
       agent: AGENT_ID,
     });
     if (error) fail(error.message);
-    return ((data as Record<string, unknown>[]) ?? []).map((r) => ({
-      conversationId: String(r.conversation_id),
-      displayName: (r.display_name as string) ?? null,
-      channel: (r.channel as string) ?? null,
-      lastText: (r.last_text as string) ?? null,
-      lastDirection: (r.last_direction as Conversation["lastDirection"]) ?? null,
-      lastAt: (r.last_at as string) ?? null,
-      optedOut: (r.opted_out as string) ?? null,
+    return (data ?? []).map((r) => ({
+      conversationId: r.conversation_id,
+      displayName: r.display_name,
+      channel: r.channel,
+      lastText: r.last_text,
+      lastDirection: r.last_direction,
+      lastAt: r.last_at,
+      optedOut: r.opted_out,
     }));
   });
 }
 
 // ---- messages ------------------------------------------------------------------
-export interface Message {
-  id: number;
-  conversationId: string;
-  direction: "inbound" | "outbound";
-  channel: string;
-  contentType: string;
-  text: string | null;
-  mediaUrl: string | null;
-  createdAt: string;
-}
-
 export async function listMessages(conversationId: string, limit = 500): Promise<Message[]> {
   if (!conversationId) fail("conversationId is required", 400);
   const safeLimit = Math.min(1000, Math.max(1, Math.floor(limit) || 500));
@@ -183,37 +147,20 @@ export async function listMessages(conversationId: string, limit = 500): Promise
     .order("created_at", { ascending: false })
     .limit(safeLimit);
   if (error) fail(error.message);
-  const rows = ((data as Record<string, unknown>[]) ?? []).map((r) => ({
-    id: n(r.id),
-    conversationId: String(r.conversation_id),
-    direction: r.direction as Message["direction"],
-    channel: String(r.channel),
-    contentType: String(r.content_type),
-    text: (r.text as string) ?? null,
-    mediaUrl: (r.media_url as string) ?? null,
-    createdAt: String(r.created_at),
+  const rows = (data ?? []).map((r) => ({
+    id: r.id,
+    conversationId: r.conversation_id,
+    direction: r.direction,
+    channel: r.channel,
+    contentType: r.content_type,
+    text: r.text,
+    mediaUrl: r.media_url,
+    createdAt: r.created_at,
   }));
   return rows.reverse(); // fetched newest-first for the cap; present oldest→newest
 }
 
 // ---- contacts -------------------------------------------------------------------
-export interface Contact {
-  handle: string;
-  displayName: string | null;
-  platform: string | null;
-  channel: string | null;
-  firstSeen: string;
-  lastMessageAt: string | null;
-  optedOut: string | null;
-}
-
-export interface ContactsPage {
-  contacts: Contact[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
 export function listContacts(search?: string, page = 0, pageSize = 25): Promise<ContactsPage> {
   const safePage = Math.max(0, Math.floor(page) || 0);
   const safeSize = Math.min(100, Math.max(1, Math.floor(pageSize) || 25));
@@ -233,14 +180,14 @@ export function listContacts(search?: string, page = 0, pageSize = 25): Promise<
     }
     const { data, error, count } = await q;
     if (error) fail(error.message);
-    const contacts = ((data as Record<string, unknown>[]) ?? []).map((r) => ({
-      handle: String(r.handle),
-      displayName: (r.display_name as string) ?? null,
-      platform: (r.platform as string) ?? null,
-      channel: (r.channel as string) ?? null,
-      firstSeen: String(r.first_seen),
-      lastMessageAt: (r.last_message_at as string) ?? null,
-      optedOut: (r.opted_out as string) ?? null,
+    const contacts: Contact[] = (data ?? []).map((r) => ({
+      handle: r.handle,
+      displayName: r.display_name,
+      platform: r.platform,
+      channel: r.channel,
+      firstSeen: r.first_seen,
+      lastMessageAt: r.last_message_at,
+      optedOut: r.opted_out,
     }));
     return { contacts, total: count ?? contacts.length, page: safePage, pageSize: safeSize };
   });
@@ -257,12 +204,13 @@ export async function sendMessage(conversationId: string, text: string): Promise
   if (!conversationId?.trim() || !text?.trim()) fail("conversationId and text are required", 400);
 
   // Opt-out guard (before we ever reach the agent).
-  const { data: contact } = await db()
+  const { data: contact, error } = await db()
     .from("obs_contacts")
     .select("opted_out")
     .eq("agent_id", AGENT_ID)
     .eq("handle", conversationId.trim())
     .maybeSingle();
+  if (error) fail("Unable to verify this contact's opt-out status.", 503);
   if (contact?.opted_out) fail("This contact has opted out.", 409);
 
   const url = process.env.AGENT_CONTROL_URL;

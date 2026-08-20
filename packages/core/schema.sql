@@ -1,5 +1,6 @@
 -- Agent observability — normalized schema. Paste into the Supabase SQL editor
--- (or run via psql). Idempotent: IF NOT EXISTS / CREATE OR REPLACE only.
+-- (or run via psql). Idempotent: IF NOT EXISTS / DROP IF EXISTS /
+-- CREATE OR REPLACE operations are safe to re-run.
 --
 -- Design notes:
 --   • Append-only messages + idempotent external_id = contention-free writes.
@@ -28,7 +29,13 @@ create table if not exists obs_messages (
 create index if not exists obs_messages_created      on obs_messages (created_at desc);
 create index if not exists obs_messages_conv_created on obs_messages (agent_id, conversation_id, created_at desc);
 create index if not exists obs_messages_chan_created on obs_messages (channel, created_at);
-create unique index if not exists obs_messages_external on obs_messages (external_id) where external_id is not null;
+-- Provider IDs are only unique within the agent/platform that issued them.
+-- Drop the pre-cutover global index for existing installations before creating
+-- the scoped identity.
+drop index if exists obs_messages_external;
+create unique index if not exists obs_messages_agent_platform_external
+  on obs_messages (agent_id, platform, external_id)
+  where external_id is not null;
 
 create table if not exists obs_contacts (
   agent_id        text not null default 'default',

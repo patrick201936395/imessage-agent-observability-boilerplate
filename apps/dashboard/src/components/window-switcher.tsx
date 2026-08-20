@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { WINDOWS, type Window } from "@/contracts/observ";
 
-const OPTIONS = ["1h", "24h", "7d", "30d"] as const;
-export type WindowKey = (typeof OPTIONS)[number];
+export type WindowKey = Window;
 
 const STORAGE_KEY = "obs-dashboard.window";
 
 const isWindowKey = (v: unknown): v is WindowKey =>
-  OPTIONS.includes(v as WindowKey);
+  WINDOWS.includes(v as WindowKey);
 
 /**
  * Window selection that survives route changes and reloads (localStorage).
@@ -41,7 +41,7 @@ export function useWindowSelection(initial: WindowKey = "24h") {
 export function WindowSwitcher({ value, onChange }: { value: WindowKey; onChange: (w: WindowKey) => void }) {
   return (
     <div className="inline-flex items-center gap-0.5 rounded-lg bg-pho-tertiary p-0.5">
-      {OPTIONS.map((opt) => (
+      {WINDOWS.map((opt) => (
         <button
           className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs transition-colors duration-100 ${
             opt === value
