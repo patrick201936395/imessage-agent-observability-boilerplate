@@ -124,7 +124,9 @@ the agent a small HTTP server:
   `x-agent-secret` matches `AGENT_CONTROL_SECRET`; then call the agent's own
   send function. Bind to `127.0.0.1`.
 - `GET /health` → `{ ok: true }`.
-- For opt-out compliance, refuse when `await obs.isOptedOut(conversationId)`.
+- For opt-out compliance, refuse when `await obs.isOptedOut(conversationId)`;
+  the check rejects when consent cannot be verified, which must also refuse
+  the send.
 
 Set `AGENT_CONTROL_URL` (e.g. `http://127.0.0.1:4100`) and the shared
 `AGENT_CONTROL_SECRET` in BOTH the agent's env and `apps/dashboard/.env.local`.

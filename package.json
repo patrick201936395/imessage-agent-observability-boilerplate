@@ -8,7 +8,10 @@
   ],
   "scripts": {
     "typecheck": "npm run typecheck -w @agent-obs/core -w @agent-obs/adapter-spectrum-imessage -w dashboard",
+    "build:packages": "npm run build -w @agent-obs/core && npm run build -w @agent-obs/adapter-spectrum-imessage",
+    "test": "npm run build:packages && node --test packages/core/test/*.test.mjs packages/adapters/spectrum-imessage/test/*.test.mjs",
+    "pack:smoke": "npm run build:packages && node scripts/pack-smoke.mjs",
     "dev": "npm run dev -w dashboard",
-    "build": "npm run build -w dashboard"
+    "build": "npm run build:packages && npm run build -w dashboard"
   }
 }

@@ -18,15 +18,20 @@
 
 import type { NormalizedMessage, PlatformAdapter } from "@agent-obs/core";
 
+/** Raw provider content before the adapter validates the fields it consumes. */
+export interface SpectrumIMessageContentLike {
+  type: string;
+  text?: unknown;
+  mimeType?: unknown;
+  [key: string]: unknown;
+}
+
 /** Structural type for a Spectrum iMessage inbound message (SDK-agnostic). */
 export interface SpectrumIMessageLike {
   id: string;
   timestamp?: Date;
   sender?: { id?: string; service?: string; name?: string };
-  content:
-    | { type: "text"; text: string }
-    | { type: "attachment"; mimeType: string; name?: string }
-    | { type: string; [k: string]: unknown };
+  content: SpectrumIMessageContentLike;
   extra?: { isFromMe?: boolean };
 }
 
@@ -66,10 +71,12 @@ export function createSpectrumIMessageAdapter(
       };
 
       if (msg.content.type === "text") {
-        return { ...base, contentType: "text", text: (msg.content as { text: string }).text };
+        if (typeof msg.content.text !== "string") return null;
+        return { ...base, contentType: "text", text: msg.content.text };
       }
       if (msg.content.type === "attachment") {
-        const mime = (msg.content as { mimeType: string }).mimeType;
+        if (typeof msg.content.mimeType !== "string" || !msg.content.mimeType) return null;
+        const mime = msg.content.mimeType;
         return { ...base, contentType: mime.startsWith("image/") ? "image" : "attachment" };
       }
       return null; // reactions, typing, etc. — opt in per agent if wanted

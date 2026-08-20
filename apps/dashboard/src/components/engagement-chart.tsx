@@ -1,4 +1,4 @@
-import type { SeriesPoint } from "@/server/observ";
+import type { SeriesPoint, Window } from "@/contracts/observ";
 import { Skeleton } from "./skeleton";
 
 // Hand-rolled SVG stacked bar chart (inbound + outbound per bucket).
@@ -14,7 +14,7 @@ function bucketLabel(iso: string, window: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function EngagementChart({ points, window }: { points: SeriesPoint[] | null; window: string }) {
+export function EngagementChart({ points, window }: { points: SeriesPoint[] | null; window: Window }) {
   const W = 720;
   const H = 220;
   const padX = 8;

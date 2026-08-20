@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { MessageStats, SeriesPoint } from "@/server/observ";
+import type { MessageStats, SeriesPoint } from "@/contracts/observ";
 import { CHANNELS, channelDef } from "@/channels.config";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/skeleton";
@@ -10,6 +10,7 @@ import { useWindowSelection, WindowSwitcher } from "@/components/window-switcher
 import { EngagementChart } from "@/components/engagement-chart";
 import { api } from "@/lib/api";
 import { ratio } from "@/lib/format";
+import { useAbortablePolling } from "@/hooks/use-abortable-polling";
 
 function ChannelMixBar({ stats }: { stats: MessageStats }) {
   const total = stats.total;
@@ -93,22 +94,7 @@ export default function AnalyticsPage() {
     setSeries(null);
   }, [selectedWindow]);
 
-  useEffect(() => {
-    // One controller per poll, aborting the previous — a slow poll landing
-    // after a newer one must not overwrite fresher same-window data.
-    let ctrl: AbortController | null = null;
-    const run = () => {
-      ctrl?.abort();
-      ctrl = new AbortController();
-      load(ctrl.signal);
-    };
-    run();
-    const id = setInterval(run, 10_000);
-    return () => {
-      ctrl?.abort();
-      clearInterval(id);
-    };
-  }, [load]);
+  useAbortablePolling(load, 10_000);
 
   const count = (key: string) => stats?.channels.find((c) => c.channel === key)?.total ?? 0;
   const pct = (v: number) => (stats && stats.total > 0 ? `${Math.round((v / stats.total) * 100)}% of total` : "—");

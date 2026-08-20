@@ -1,9 +1,10 @@
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
 
-let client: SupabaseClient | null = null;
+let client: SupabaseClient<Database> | null = null;
 
 /** Server-only Supabase client (service role). Never import from client code. */
-export function db(): SupabaseClient {
+export function db(): SupabaseClient<Database> {
   if (client) return client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -13,7 +14,7 @@ export function db(): SupabaseClient {
         "(see packages/core/schema.sql for the one-time database setup).",
     );
   }
-  client = createClient(url, key, { auth: { persistSession: false } });
+  client = createClient<Database>(url, key, { auth: { persistSession: false } });
   return client;
 }
 

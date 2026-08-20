@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@photon-ai/pho-ui/components/button";
 import { Kbd } from "@photon-ai/pho-ui/components/kbd";
-import type { Message } from "@/server/observ";
+import type { Message } from "@/contracts/observ";
 import { channelDef } from "@/channels.config";
 import { Avatar } from "./avatar";
 import { ChannelBadge } from "./channel-badge";
 import { Skeleton } from "./skeleton";
 import { api } from "@/lib/api";
 import { formatHandle } from "@/lib/format";
+import { useAbortablePolling } from "@/hooks/use-abortable-polling";
 
 function bubbleTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -24,10 +25,11 @@ export function Thread({ conversationId }: { conversationId: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch(api(`/api/observ/conversations/${encodeURIComponent(conversationId)}`));
+      const res = await fetch(api(`/api/observ/conversations/${encodeURIComponent(conversationId)}`), { signal });
       const data = await res.json();
+      if (signal.aborted) return;
       if (Array.isArray(data)) setMessages(data);
     } catch {
       /* best-effort poll */
@@ -39,11 +41,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
     setMessages(null);
   }, [conversationId]);
 
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 5_000);
-    return () => clearInterval(id);
-  }, [load]);
+  const refresh = useAbortablePolling(load, 5_000);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -67,7 +65,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
       if (res.ok) {
         setText("");
         atBottomRef.current = true;
-        await load();
+        refresh();
       } else {
         setError(data.error ?? "Send failed");
       }

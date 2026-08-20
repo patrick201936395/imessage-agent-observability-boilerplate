@@ -69,7 +69,9 @@ Manual path:
 3. **Human-in-loop send** — expose a tiny HTTP endpoint on your agent
    (`POST /send { conversationId, text }`, checked against an
    `x-agent-secret` header) and set `AGENT_CONTROL_URL` / `AGENT_CONTROL_SECRET`.
-   Guard it with `await obs.isOptedOut(handle)` for opt-out compliance.
+   Guard it with `await obs.isOptedOut(handle)` for opt-out compliance. The
+   check rejects when consent cannot be verified; treat that failure as a
+   no-send condition too.
 
 4. **Dashboard**
    ```bash
